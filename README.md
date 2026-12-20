@@ -27,11 +27,22 @@
 
 The firmware supports a single board, the Xiaomi Mi Router 4A Gigabit Edition in hardware revision v1, which OpenWrt identifies as `xiaomi_mi-router-4a-gigabit`. The board uses the MediaTek MT7621 system-on-chip with 128 MB of RAM and 16 MB of NOR flash.
 
-The image must not be flashed on any other device, because firmware built for the wrong board can leave a router unable to boot. This includes routers sold under nearly the same name. The Mi Router 4A 100M Edition and the Mi Router 4C use the MT7628 on a different board, and the Gigabit Edition v2 and later revisions have different flash. A sysupgrade refuses an image whose board name does not match, but a flash through the bootloader's recovery mode performs no such check, so the hardware has to be confirmed before any recovery flash. The model is printed on the sticker underneath the router and described on the [OpenWrt device page](https://openwrt.org/toh/xiaomi/xiaomi_mi_router_4a_gigabit_edition). A router that cannot be identified with certainty as the Gigabit Edition v1 should not be flashed.
+The image must not be flashed on any other device, because firmware built for the wrong board can leave a router unable to boot. This includes routers sold under nearly the same name.
+
+- The Mi Router 4A 100M Edition and the Mi Router 4C use the MT7628 on a different board.
+- The Gigabit Edition v2 and later revisions have different flash.
+
+A sysupgrade refuses an image whose board name does not match, but a flash through the bootloader's recovery mode performs no such check, so the hardware has to be confirmed before any recovery flash. The model is printed on the sticker underneath the router and described on the [OpenWrt device page](https://openwrt.org/toh/xiaomi/xiaomi_mi_router_4a_gigabit_edition). A router that cannot be identified with certainty as the Gigabit Edition v1 should not be flashed.
 
 ### Verification
 
-The image was flashed with sysupgrade on a Gigabit Edition v1, and the router booted fully. SSH, dnsmasq and LuCI were available, and both LAN ports and the WAN port linked at 1 Gbit/s on the mt7530 DSA switch. The kernel log contained no BUG, oops, panic or stall. `kernel.sched_flow` read 1 straight from boot, the statistics table reported live scheduling activity that a short CPU load test moved, and flow was still on after a full reboot.
+The image was flashed with sysupgrade on a Gigabit Edition v1 and checked on the running router.
+
+- The router booted fully, and SSH, dnsmasq and LuCI were available.
+- Both LAN ports and the WAN port linked at 1 Gbit/s on the mt7530 DSA switch.
+- The kernel log contained no BUG, oops, panic or stall.
+- `kernel.sched_flow` read 1 straight from boot, and flow was still on after a full reboot.
+- The statistics table reported live scheduling activity, which a short CPU load test moved.
 
 ## Installation
 
@@ -175,7 +186,12 @@ cd flow-cpusched-mi4ag
 ./build.sh
 ```
 
-The script clones OpenWrt at tag `v25.12.6` and installs its feeds. It copies `patches/999-sched-fair-coexist-fair-group.patch` into the ramips 6.12 patch set, enables `CONFIG_SCHED_FLOW` in the kernel configuration, seeds the device profile from `config/mi4ag.seed.config`, and builds. The finished image is placed in `openwrt/bin/targets/ramips/mt7621/`.
+The script works through four steps:
+
+1. It clones OpenWrt at tag `v25.12.6` and installs its feeds.
+2. It copies `patches/999-sched-fair-coexist-fair-group.patch` into the ramips 6.12 patch set.
+3. It enables `CONFIG_SCHED_FLOW` in the kernel configuration and seeds the device profile from `config/mi4ag.seed.config`.
+4. It builds the image, which is placed in `openwrt/bin/targets/ramips/mt7621/`.
 
 Contributions are welcome, whether they fix a problem or add support for another device. A report about hardware should name the exact model it was tested on.
 
@@ -185,7 +201,15 @@ The script sets `umask 022`, which should not be overridden. Under a stricter um
 
 ### Releases
 
-The workflow `.github/workflows/build.yml` runs the same script for every tag that matches `v*`. It attaches the image, its `SHA256SUMS`, a `BUILD_INFO.txt` that records the OpenWrt commit and the patch, the build manifest, the expanded `.config` and a source archive to a draft release. The draft is published after a build from the same tagged source has been flashed and confirmed on the hardware. An OpenWrt image is not bit-for-bit reproducible, so the attached binary is not identical to any other build of the same source; it is checked against its `SHA256SUMS` and the provenance recorded in `BUILD_INFO.txt`, not by reflashing the release binary.
+The workflow `.github/workflows/build.yml` runs the same script for every tag that matches `v*`.
+
+#### Draft release
+
+The workflow attaches the image, its `SHA256SUMS`, a `BUILD_INFO.txt` that records the OpenWrt commit and the patch, the build manifest, the expanded `.config` and a source archive to a draft release. The draft is published after a build from the same tagged source has been flashed and confirmed on the hardware.
+
+#### Reproducibility
+
+An OpenWrt image is not bit-for-bit reproducible, so the attached binary is not identical to any other build of the same source. It is checked against its `SHA256SUMS` and the provenance recorded in `BUILD_INFO.txt`, not by reflashing the release binary.
 
 ## Limitations
 
