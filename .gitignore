@@ -1,0 +1,6 @@
+# Local OpenWrt build tree created by build.sh
+/openwrt/
+# Build outputs
+*.bin
+*.manifest
+*.tar.gz

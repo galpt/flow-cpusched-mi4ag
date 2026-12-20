@@ -1,0 +1,99 @@
+name: Build firmware
+
+# Builds the OpenWrt 25.12.6 image for the Xiaomi Mi Router 4A Gigabit Edition
+# (v1) with the flow scheduler patch, then attaches it to a DRAFT release. The
+# draft is never public until it has been flashed and confirmed on real
+# hardware, and then published by hand.
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    env:
+      PROFILE: xiaomi_mi-router-4a-gigabit
+      OPENWRT_TAG: v25.12.6
+    steps:
+      - name: Check out this repository
+        uses: actions/checkout@v4
+
+      - name: Free up disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android \
+            /usr/local/.ghcup /opt/hostedtoolcache/CodeQL || true
+          sudo docker image prune --all --force || true
+          df -h /
+
+      - name: Install OpenWrt build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential clang flex bison g++ gawk gcc-multilib g++-multilib \
+            gettext git libncurses-dev libssl-dev python3-setuptools rsync \
+            swig unzip zlib1g-dev file wget
+
+      - name: Build
+        run: |
+          umask 022
+          chmod +x ./build.sh
+          ./build.sh "${GITHUB_WORKSPACE}/openwrt"
+
+      - name: Collect artifacts and checksums
+        id: collect
+        run: |
+          umask 022
+          OUT="${GITHUB_WORKSPACE}/openwrt/bin/targets/ramips/mt7621"
+          mkdir -p dist
+          cp "$OUT"/*"${PROFILE}"*squashfs-sysupgrade.bin dist/ 2>/dev/null || true
+          cp "$OUT"/*"${PROFILE}"*.manifest dist/ 2>/dev/null || true
+          cp "${GITHUB_WORKSPACE}/openwrt/.config" dist/build.config 2>/dev/null || true
+          # Record exactly what was built from.
+          OWREV=$(git -C "${GITHUB_WORKSPACE}/openwrt" rev-parse HEAD)
+          {
+            echo "OpenWrt tag:    ${OPENWRT_TAG}"
+            echo "OpenWrt commit: ${OWREV}"
+            echo "Patch:          patches/999-sched-fair-coexist-fair-group.patch"
+            echo "Patch sha256:   $(sha256sum patches/999-sched-fair-coexist-fair-group.patch | cut -d' ' -f1)"
+          } > dist/BUILD_INFO.txt
+          # Source archive: everything needed to rebuild (this repo's tree).
+          git archive --format=tar.gz --prefix="flow-cpusched-mi4ag/" \
+            -o "dist/flow-cpusched-mi4ag-src.tar.gz" HEAD
+          ( cd dist && sha256sum ./* > SHA256SUMS )
+          echo "listing:"; ls -l dist
+          cat dist/SHA256SUMS
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: dist/*
+
+      - name: Create draft release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          name: ${{ github.ref_name }}
+          tag_name: ${{ github.ref_name }}
+          body: |
+            OpenWrt ${{ env.OPENWRT_TAG }} with the flow scheduler patch, for the
+            **Xiaomi Mi Router 4A Gigabit Edition (v1, MT7621)** only.
+
+            Flash `*-squashfs-sysupgrade.bin` from an existing OpenWrt install
+            (LuCI, *System -> Backup / Flash firmware*, or `sysupgrade` on the
+            command line). Verify the file against `SHA256SUMS` first.
+
+            **Do not flash this on a v2, nor on the 100M (non-gigabit) 4A, nor
+            on the 4C.** See the README for why, and for how to recover.
+
+            This is a draft until the attached image has been flashed and
+            confirmed working on real hardware.
+          files: dist/*
