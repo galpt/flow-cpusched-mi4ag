@@ -132,7 +132,7 @@ The flow ordering is applied only to task entities on the root `cfs_rq`. Group e
 
 ## Building from source
 
-The build script reproduces the released image:
+The build script builds the image:
 
 ```sh
 git clone https://github.com/galpt/flow-cpusched-mi4ag.git
@@ -150,7 +150,7 @@ The script sets `umask 022`, which should not be overridden. Under a stricter um
 
 ### Releases
 
-The workflow `.github/workflows/build.yml` runs the same script for every tag that matches `v*`. It attaches the image, its `SHA256SUMS`, the build manifest, the expanded `.config` and a source archive to a draft release. The draft is published only after the exact attached image has been flashed and confirmed on the hardware.
+The workflow `.github/workflows/build.yml` runs the same script for every tag that matches `v*`. It attaches the image, its `SHA256SUMS`, a `BUILD_INFO.txt` that records the OpenWrt commit and the patch, the build manifest, the expanded `.config` and a source archive to a draft release. The draft is published after a build from the same tagged source has been flashed and confirmed on the hardware. An OpenWrt image is not bit-for-bit reproducible, so the attached binary is not identical to any other build of the same source; it is checked against its `SHA256SUMS` and the provenance recorded in `BUILD_INFO.txt`, not by reflashing the release binary.
 
 ## Limitations
 
