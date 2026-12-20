@@ -103,20 +103,37 @@ Flow scheduler (scx_flow 5.3.17 on EEVDF): on
 +------------------------+------------+------------------------------+
 | WAKEUPS                |      COUNT | SHARE                        |
 +------------------------+------------+------------------------------+
-| Wakeups scored         |      18754 |                              |
-| Found an idle CPU      |      14391 |  76.7% of wakeups            |
-| Found a victim         |        306 |   1.6% of wakeups            |
-| Joined a queue         |       1011 |   5.3% of wakeups            |
+| Wakeups scored         |    1799571 |                              |
+| Found an idle CPU      |     188825 |  10.4% of wakeups            |
+| Found a victim         |       1440 |   0.0% of wakeups            |
+| Joined a queue         |       3610 |   0.2% of wakeups            |
 +------------------------+------------+------------------------------+
 | SLICES                 |      COUNT | SHARE                        |
 +------------------------+------------+------------------------------+
-| Tasks started          |      23040 |                              |
-| Kept the CPU           |     907449 |  97.5% of slices             |
+| Tasks started          |    1883222 |                              |
+| Kept the CPU           |     908923 |  32.5% of slices             |
 | sched_yield() calls    |          0 |                              |
++------------------------+------------+------------------------------+
+| PREEMPTIONS            |      COUNT | SHARE                        |
++------------------------+------------+------------------------------+
+| By a brief task        |      37530 |                              |
+| By an urgent task      |      27234 |                              |
+| By the tick            |       8496 |                              |
++------------------------+------------+------------------------------+
+| URGENT TASKS           |      COUNT | SHARE                        |
++------------------------+------------+------------------------------+
+| Started on time        |     427526 |  98.4% of those that waited  |
+| Started late           |       6877 |   1.5% of those that waited  |
++------------------------+------------+------------------------------+
+| SCORES                 |        NOW |                              |
++------------------------+------------+------------------------------+
+| Average                |        858 |                              |
+| Highest                |        982 |                              |
+| Needed to be urgent    |        920 |                              |
 +------------------------+------------+------------------------------+
 ```
 
-The wakeups block counts how placement decisions were resolved, whether by finding an idle CPU, by choosing a running task as a *victim* to preempt, or by leaving the woken task to join a queue. The slices block counts how often a task, once started, kept the CPU rather than being replaced. Further blocks report preemptions, whether urgent tasks started on time, and the current distribution of scores.
+The wakeups block counts how placement decisions were resolved: by finding an idle CPU, by choosing a running task as a *victim* to preempt, or by leaving the woken task to join a queue. The slices block counts how often a task, once started, kept the CPU until its slice expired rather than being replaced, together with the number of `sched_yield()` calls. The preemptions block records why a running task was replaced early, whether by a brief task, by an urgent one, or by the scheduler tick. The urgent-tasks block reports, among latency-critical tasks that had to wait, how many started on time against how many started late. The scores block shows the current latency-criticality scores: the average and the highest among runnable tasks, and the threshold a task must reach to be treated as urgent.
 
 ## Design
 
