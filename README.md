@@ -1,6 +1,6 @@
 # flow-cpusched-mi4ag
 
-**flow-cpusched-mi4ag** is an OpenWrt 25.12.6 firmware for one router, the Xiaomi Mi Router 4A Gigabit Edition v1. Its Linux 6.12.112 kernel has the *Earliest Eligible Virtual Deadline First* (EEVDF) scheduler patched to decide the way the default mode of scx_flow 5.3.17 does.
+**flow-cpusched-mi4ag** is an OpenWrt 25.12.6 firmware for one router, the Xiaomi Mi Router 4A Gigabit Edition v1. Its Linux 6.12.112 kernel has the *Earliest Eligible Virtual Deadline First* (EEVDF) scheduler patched to decide the way the default mode of [scx_flow](https://github.com/sched-ext/scx/tree/main/scheds/experimental/scx_flow) 5.3.17 does.
 
 Runnable tasks are ordered by how latency-critical they are rather than by virtual deadline alone. This favours the short, interactive and wake-up-driven work that a router runs.
 
