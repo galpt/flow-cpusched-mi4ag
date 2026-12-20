@@ -133,7 +133,25 @@ Flow scheduler (scx_flow 5.3.17 on EEVDF): on
 +------------------------+------------+------------------------------+
 ```
 
-The wakeups block counts how the scheduler placed each woken task. The task either went to an idle CPU, preempted a running task chosen as the *victim*, or was left to join a queue. The slices block counts how often a task, once started, kept the CPU until its slice expired rather than being replaced, and it also records the number of `sched_yield()` calls. The preemptions block counts running tasks that were replaced early, separately for those displaced by a brief task, by an urgent task, and by the scheduler tick. The urgent-tasks block considers only the latency-critical tasks that had to wait, and shows how many of them started on time and how many started late. Unlike the other blocks, the scores block is a snapshot rather than a running count. It shows the average and the highest latency-criticality score among runnable tasks, along with the score a task must reach to be treated as urgent.
+#### Wakeups
+
+The wakeups block counts how the scheduler placed each woken task. The task either went to an idle CPU, preempted a running task chosen as the *victim*, or was left to join a queue.
+
+#### Slices
+
+The slices block counts how often a task, once started, kept the CPU until its slice expired rather than being replaced. It also records the number of `sched_yield()` calls.
+
+#### Preemptions
+
+The preemptions block counts running tasks that were replaced early, separately for those displaced by a brief task, by an urgent task, and by the scheduler tick.
+
+#### Urgent tasks
+
+The urgent-tasks block considers only the latency-critical tasks that had to wait, and shows how many of them started on time and how many started late.
+
+#### Scores
+
+Unlike the other blocks, the scores block is a snapshot rather than a running count. It shows the average and the highest latency-criticality score among runnable tasks, along with the score a task must reach to be treated as urgent.
 
 ## Design
 
