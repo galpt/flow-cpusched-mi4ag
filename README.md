@@ -182,7 +182,7 @@ The flow ordering is applied only to task entities on the root `cfs_rq`. Group e
 
 ## Building from source
 
-The build script builds the image:
+A single script produces the image:
 
 ```sh
 git clone https://github.com/galpt/flow-cpusched-mi4ag.git
