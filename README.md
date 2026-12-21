@@ -6,6 +6,9 @@ Runnable tasks are ordered by how latency-critical they are rather than by virtu
 
 The change is compiled into the kernel, so flow is active from the moment the router powers on, with no program to load and no service to start. Apart from the scheduler, the firmware keeps the stock OpenWrt package set of the device.
 
+> [!NOTE]
+> Every change is tested on the actual Xiaomi Mi Router 4A Gigabit Edition v1 before it reaches a release. The build workflow only compiles the firmware from the source already in this repository, so the *draft* label on a release reflects a final check of that particular binary rather than any doubt about the change, which has already run on the hardware. Each release is therefore expected to work on a real device.
+
 ## Contents
 
 - [Hardware](#hardware)
