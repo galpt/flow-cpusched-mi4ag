@@ -400,7 +400,7 @@ Signed-off-by: Galih Tama <galpt@v.recipes>
  
 --- a/kernel/sched/flow.h
 +++ b/kernel/sched/flow.h
-@@ -0,0 +1,625 @@
+@@ -0,0 +1,628 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +/*
 + * Flow: latency criticality for the fair class.
@@ -459,7 +459,7 @@ Signed-off-by: Galih Tama <galpt@v.recipes>
 +#define FLOW_SLICE_MIN_NS	(500 * NSEC_PER_USEC)
 +#define FLOW_SLICE_MAX_NS	(5 * NSEC_PER_MSEC)
 +#define FLOW_SLICE_BOOST_NS	(20 * NSEC_PER_MSEC)
-+#define FLOW_BUDGET_NS		(10 * NSEC_PER_MSEC)
++#define FLOW_BUDGET_NS		(5 * NSEC_PER_MSEC)
 +#define FLOW_LAG_NS		FLOW_SLICE_MAX_NS
 +#define FLOW_BURST_MAX_NS	(500 * NSEC_PER_MSEC)
 +#define FLOW_RUNTIME_MAX_NS	(1000 * NSEC_PER_MSEC)
@@ -855,7 +855,7 @@ Signed-off-by: Galih Tama <galpt@v.recipes>
 + */
 +static int flow_find_idle(struct task_struct *p, int prev, int *shortest)
 +{
-+	unsigned int fewest = UINT_MAX, best_rank = UINT_MAX;
++	unsigned int fewest = UINT_MAX, best_rank = UINT_MAX, best_lat = UINT_MAX;
 +	int cpu, best = -1;
 +
 +	for_each_cpu_and(cpu, p->cpus_ptr, cpu_active_mask) {
@@ -875,8 +875,11 @@ Signed-off-by: Galih Tama <galpt@v.recipes>
 +			}
 +			continue;
 +		}
-+		if (rank < best_rank) {
++		if (rank < best_rank ||
++		    (rank == best_rank &&
++		     READ_ONCE(per_cpu(flow_cpus, cpu).lat_cri) < best_lat)) {
 +			best_rank = rank;
++			best_lat = READ_ONCE(per_cpu(flow_cpus, cpu).lat_cri);
 +			best = cpu;
 +		}
 +		if (!rank)
