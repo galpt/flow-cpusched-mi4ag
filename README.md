@@ -46,13 +46,13 @@ A sysupgrade refuses an image whose board name does not match, but a flash throu
 
 ### Verification
 
-The image was flashed with sysupgrade on a Gigabit Edition v1 and checked on the running router.
+The patch of `v25.12.6-r3` was built into a local image, which also contains the packages its owner uses. That image was flashed with sysupgrade on a Gigabit Edition v1 and checked on the running router.
 
 - The router booted fully, and SSH, dnsmasq and LuCI were available.
-- Both LAN ports and the WAN port linked at 1 Gbit/s on the mt7530 DSA switch.
+- The WAN port and the LAN port in use linked at 1 Gbit/s on the mt7530 DSA switch. The second LAN port was last checked on the first release.
 - The kernel log contained no BUG, oops, panic or stall.
 - `kernel.sched_flow` read 1 after a full reboot, and switching it repeatedly under load left the kernel log clean.
-- The statistics table reported live scheduling activity, which a short CPU load test moved.
+- The statistics table reported live scheduling activity.
 
 ## Installation
 
