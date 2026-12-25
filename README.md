@@ -39,14 +39,22 @@ The change is compiled into the kernel, so flow is active from the moment the ro
 > [!NOTE]
 > In this README, a *CPU* is what Linux counts as a CPU, a single hardware thread, and not the whole chip. The MT7621 of this router is one chip with two cores, and each core runs two CPUs through [simultaneous multithreading](https://en.wikipedia.org/wiki/Simultaneous_multithreading) (SMT), which makes four.
 
-OpenWrt's default CPU scheduler is EEVDF, the standard one of the Linux kernel. The two were compared on the router with `v25.12.6-r3` by measuring how long a short task waits for a CPU after it wakes up. The task woke up every millisecond while 8 threads kept the four CPUs busy.
+The number of cores and the clock speed of a router are fixed. Once its CPUs are busy, the way to keep it responsive is to decide better which task runs next. Flow is an alternative to the default scheduler, EEVDF, for exactly that situation.
+
+A router can go from idle to busy in less than a second, and *Smart Queue Management* (SQM) alone can be enough to cause it. An SQM shaper such as CAKE handles each direction of traffic on one CPU at a time, unless it is a multi-queue variant such as `cake_mq`. In download tests through CAKE on this router, the busiest CPU was 83% to 98% occupied.
+
+With only two physical cores, this leaves limited room for everything else, such as the DNS server, the DHCP server, and the LuCI dashboard. The first person to go online while the router is idle gets a quick response, but everyone who follows competes for the CPU time that is left. Flow recognises short, urgent tasks and lets them run ahead of long computations, even when all CPUs are busy.
+
+The table shows how long a short task waited for a CPU on the router with `v25.12.6-r3`. The task woke up every millisecond while 8 threads kept all four CPUs busy.
 
 | Wakeup delay | Flow | Default scheduler |
 |---|---|---|
 | Median | 0.12 ms | 0.10 ms |
 | 99th percentile | 0.15–0.20 ms | 8.9–11.6 ms |
 
-The 99th percentile is the delay that only the slowest 1% of wakeups exceed. The gain appears only while tasks compete for the CPUs. On an idle router the two were about equally fast, and download throughput through CAKE did not differ measurably. The default scheduler gives tasks of a higher priority a larger share of the CPU, and it supports the cgroup settings `cpu.weight` and `cpu.max`, which flow ignores.
+The 99th percentile is the delay that only the slowest 1% of wakeups exceed, and such delays can add up to a noticeable hiccup. At that point, the delay with flow was more than 40 times shorter.
+
+This does not come at the expense of speed. Download throughput through CAKE did not differ measurably between the two schedulers, and on an idle router they were about equally fast. Flow can also be switched off and on at any time without a reboot, so both can be tried on the same router, as described in [Switching flow on and off](#switching-flow-on-and-off).
 
 ## Hardware
 
@@ -245,6 +253,7 @@ An OpenWrt image is not bit-for-bit reproducible, so the attached binary is not 
 ## Limitations
 
 - Only the default mode of scx_flow is implemented, and the cgroup settings `cpu.weight` and `cpu.max` have no effect while flow is on.
+- Tasks of a higher priority get a smaller advantage over others than with the default scheduler.
 - The patch is written against kernel 6.12.112 as shipped in OpenWrt 25.12.6. Another kernel version may need the patch refreshed.
 
 ## See also
