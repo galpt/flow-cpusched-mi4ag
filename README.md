@@ -36,6 +36,9 @@ The change is compiled into the kernel, so flow is active from the moment the ro
 
 ## Comparison with OpenWrt's default CPU scheduler
 
+> [!NOTE]
+> In this README, a *CPU* is what Linux counts as a CPU, a single hardware thread, and not the whole chip. The MT7621 of this router is one chip with two cores, and each core runs two CPUs through [simultaneous multithreading](https://en.wikipedia.org/wiki/Simultaneous_multithreading) (SMT), which makes four.
+
 OpenWrt's default CPU scheduler is EEVDF, the standard one of the Linux kernel. The two were compared on the router with `v25.12.6-r3` by measuring how long a short task waits for a CPU after it wakes up. The task woke up every millisecond while 8 threads kept the four CPUs busy.
 
 | Wakeup delay | Flow | Default scheduler |
