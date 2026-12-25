@@ -1,8 +1,8 @@
 # flow-cpusched-mi4ag
 
-**flow-cpusched-mi4ag** is an OpenWrt 25.12.6 firmware for one router, the Xiaomi Mi Router 4A Gigabit Edition v1. Its Linux 6.12.112 kernel has the *Earliest Eligible Virtual Deadline First* (EEVDF) scheduler patched to decide the way the default mode of [scx_flow](https://github.com/sched-ext/scx/tree/main/scheds/experimental/scx_flow) 5.3.17 does.
+**flow-cpusched-mi4ag** is an OpenWrt 25.12.6 firmware for one router, the Xiaomi Mi Router 4A Gigabit Edition v1. Its Linux 6.12.112 kernel has the *Earliest Eligible Virtual Deadline First* (EEVDF) scheduler patched to decide the way the default mode of [scx_flow](https://github.com/galpt/scx_flow_new/tree/archive/5.3.19) 5.3.19 does.
 
-Runnable tasks are ordered by how latency-critical they are rather than by virtual deadline alone. This favours the short, interactive and wake-up-driven work that a router runs.
+Tasks are scored by how latency-critical they are. A task that wakes up takes an idle CPU or that of a clearly less critical task, and otherwise waits by a virtual deadline derived from its score. This favours the short, interactive and wake-up-driven work that a router runs.
 
 The change is compiled into the kernel, so flow is active from the moment the router powers on, with no program to load and no service to start. Apart from the scheduler, the firmware keeps the stock OpenWrt package set of the device.
 
@@ -22,7 +22,10 @@ The change is compiled into the kernel, so flow is active from the moment the ro
   - [Statistics](#statistics)
 - [Design](#design)
   - [Built into the fair class](#built-into-the-fair-class)
+  - [Queues](#queues)
+  - [Switching](#switching)
   - [Task groups](#task-groups)
+  - [Differences from the original](#differences-from-the-original)
 - [Building from source](#building-from-source)
   - [File permissions](#file-permissions)
   - [Releases](#releases)
@@ -48,7 +51,7 @@ The image was flashed with sysupgrade on a Gigabit Edition v1 and checked on the
 - The router booted fully, and SSH, dnsmasq and LuCI were available.
 - Both LAN ports and the WAN port linked at 1 Gbit/s on the mt7530 DSA switch.
 - The kernel log contained no BUG, oops, panic or stall.
-- `kernel.sched_flow` read 1 straight from boot, and flow was still on after a full reboot.
+- `kernel.sched_flow` read 1 after a full reboot, and switching it repeatedly under load left the kernel log clean.
 - The statistics table reported live scheduling activity, which a short CPU load test moved.
 
 ## Installation
@@ -94,7 +97,7 @@ A value of 1 means that flow is deciding, and 0 means that stock EEVDF is.
 
 ### Switching flow on and off
 
-The `kernel.sched_flow` sysctl takes effect immediately, without a reboot:
+The `kernel.sched_flow` sysctl takes effect immediately, without a reboot. Every task moves between the queues of flow and those of EEVDF, and neither side takes over any scheduling state of the other:
 
 ```sh
 sysctl -w kernel.sched_flow=0   # stock EEVDF
@@ -109,79 +112,85 @@ kernel.sched_flow=0
 
 ### Statistics
 
-The file `/proc/sys/kernel/sched_flow_stats` prints a table of what the scheduler has decided since boot, similar in spirit to the `infinity_stats` table of the [infinity-scheduler](https://github.com/galpt/infinity-scheduler) project:
+The file `/proc/sys/kernel/sched_flow_stats` prints a table of what flow has decided since boot, similar in spirit to the `infinity_stats` table of the [infinity-scheduler](https://github.com/galpt/infinity-scheduler) project:
 
 ```sh
 cat /proc/sys/kernel/sched_flow_stats
 ```
 
 ```
-Flow scheduler (scx_flow 5.3.17 on EEVDF): on
+Flow scheduler (scx_flow 5.3.19): on
 
-+------------------------+------------+------------------------------+
-| WAKEUPS                |      COUNT | SHARE                        |
-+------------------------+------------+------------------------------+
-| Wakeups scored         |    1799571 |                              |
-| Found an idle CPU      |     188825 |  10.4% of wakeups            |
-| Found a victim         |       1440 |   0.0% of wakeups            |
-| Joined a queue         |       3610 |   0.2% of wakeups            |
-+------------------------+------------+------------------------------+
-| SLICES                 |      COUNT | SHARE                        |
-+------------------------+------------+------------------------------+
-| Tasks started          |    1883222 |                              |
-| Kept the CPU           |     908923 |  32.5% of slices             |
-| sched_yield() calls    |          0 |                              |
-+------------------------+------------+------------------------------+
-| PREEMPTIONS            |      COUNT | SHARE                        |
-+------------------------+------------+------------------------------+
-| By a brief task        |      37530 |                              |
-| By an urgent task      |      27234 |                              |
-| By the tick            |       8496 |                              |
-+------------------------+------------+------------------------------+
-| URGENT TASKS           |      COUNT | SHARE                        |
-+------------------------+------------+------------------------------+
-| Started on time        |     427526 |  98.4% of those that waited  |
-| Started late           |       6877 |   1.5% of those that waited  |
-+------------------------+------------+------------------------------+
-| SCORES                 |        NOW |                              |
-+------------------------+------------+------------------------------+
-| Average                |        858 |                              |
-| Highest                |        982 |                              |
-| Needed to be urgent    |        920 |                              |
-+------------------------+------------+------------------------------+
++------------------------+------------+
+| PLACEMENT              |      COUNT |
++------------------------+------------+
+| Sent to a CPU          |      26202 |
+| Taken from a queue     |      15138 |
+| Idle CPU woken up      |       5817 |
++------------------------+------------+
+| SLICES                 |      COUNT |
++------------------------+------------+
+| Kept the CPU           |       9073 |
+| Stopped while runnable |       4977 |
+| Asked to give up a CPU |       4037 |
+| sched_yield() gave way |          0 |
++------------------------+------------+
+| STARTED LATE           |      COUNT |
++------------------------+------------+
+| Latency critical tasks |         83 |
+| Other tasks            |        770 |
++------------------------+------------+
+| SCORES                 |        NOW |
++------------------------+------------+
+| Average                |        722 |
+| Highest                |       1080 |
+| Latency critical from  |        901 |
++------------------------+------------+
 ```
 
-#### Wakeups
+The counters only move while flow is on.
 
-The wakeups block counts how the scheduler placed each woken task. The task either went to an idle CPU, preempted a running task chosen as the *victim*, or was left to join a queue.
+#### Placement
+
+The placement block counts tasks sent straight to a CPU as they woke up, tasks that a CPU took from a queue, and idle CPUs woken up for a queued task.
 
 #### Slices
 
-The slices block counts how often a task, once started, kept the CPU until its slice expired rather than being replaced. It also records the number of `sched_yield()` calls.
+The slices block counts how often a task kept the CPU on a new slice, was stopped while still runnable, or was asked to give up its CPU for another. The last row counts the calls of `sched_yield()` that let a waiting task run. Few programs on a router use that call, so it usually stays at or near zero.
 
-#### Preemptions
+#### Started late
 
-The preemptions block counts running tasks that were replaced early, separately for those displaced by a brief task, by an urgent task, and by the scheduler tick.
-
-#### Urgent tasks
-
-The urgent-tasks block considers only the latency-critical tasks that had to wait, and shows how many of them started on time and how many started late.
+Every queued task has a time by which it should run. This block counts the tasks that started after it, separately for latency-critical tasks and for others.
 
 #### Scores
 
-Unlike the other blocks, the scores block is a snapshot rather than a running count. It shows the average and the highest latency-criticality score among runnable tasks, along with the score a task must reach to be treated as urgent.
+Unlike the other blocks, the scores block is a snapshot rather than a running count. It shows the average and the highest latency-criticality score of recent periods, along with the score from which a task counts as latency-critical.
 
 ## Design
 
-The patch replaces the pick-next decision of EEVDF in the fair scheduling class, `kernel/sched/fair.c`, and adds two small headers, `kernel/sched/flow.h` and `kernel/sched/flow_stats.h`. Each task carries a `sched_flow_entity` that records how long and how often it runs. From that record the scheduler derives a latency-criticality score, and orders the runqueue by it. The logic is switched through a static key, which the `kernel.sched_flow` sysctl controls.
+The patch works inside the fair scheduling class, `kernel/sched/fair.c`. Each entry point of the class checks `kernel.sched_flow` first. While it is on, the entry point branches to `kernel/sched/flow.h`, and while it is off, the unmodified EEVDF code below the branch runs. The formulas are kept apart in `kernel/sched/flow_calc.h`, and the statistics in `kernel/sched/flow_stats.h`.
 
 ### Built into the fair class
 
-A sched_ext scheduler, written in BPF, has to be loaded and kept running, and a fault in it can stall the system. Building the logic into the fair class, which is always present, removes that moving part, which matters on a router that runs unattended.
+A sched_ext scheduler is written in BPF and has to be loaded and kept running. That is not possible on this router, because the kernel lacks the BPF trampolines that sched_ext needs on MIPS. The logic is therefore part of the fair class, which is always present.
+
+### Queues
+
+Tasks that may move wait in one queue shared by all CPUs, and tasks bound to a CPU wait in a queue of that CPU. Both are ordered by virtual deadline on a single system-wide virtual clock. The *nice* value sets how fast a task is charged for CPU time and is part of its score, but it does not change the length of its slice.
+
+### Switching
+
+A write to `kernel.sched_flow` stops all CPUs for a moment, takes every task out of the queues of one side, resets its scheduling state, and queues it on the other side.
 
 ### Task groups
 
-The flow ordering is applied only to task entities on the root `cfs_rq`. Group entities, and the tasks inside child task groups, keep the ordering of stock EEVDF. The two schemes therefore never compete for the same runqueue, and the kernel keeps `CONFIG_FAIR_GROUP_SCHED=y` and with it the cgroup cpu controller. A normal OpenWrt system creates no task group, so in practice flow governs all of user space.
+Task groups are flat while flow is on, as in the default mode of the original, so the `cpu.weight` and `cpu.max` settings of cgroups have no effect. They work as usual while flow is off. A normal OpenWrt system uses neither.
+
+### Differences from the original
+
+- The checks that the original makes at each tick run from a timer once per millisecond while tasks wait, so they do not depend on the tick rate of the kernel, which is 100 Hz on this router.
+- The deadline server of the kernel, which keeps realtime tasks from starving all others, stays in effect.
+- The parts for hybrid CPUs, several last-level caches, frequency scaling and idle states are left out, because the hardware has none of these. The optional helicoprion mode is left out as well.
 
 ## Building from source
 
@@ -220,7 +229,7 @@ An OpenWrt image is not bit-for-bit reproducible, so the attached binary is not 
 
 ## Limitations
 
-- Only the default mode of scx_flow is implemented. Nice values are honoured, while the max-frequency and helicoprion behaviours of the original are left out, and the cgroup `cpu.weight` does not influence the flow score.
+- Only the default mode of scx_flow is implemented, and the cgroup settings `cpu.weight` and `cpu.max` have no effect while flow is on.
 - The patch is written against kernel 6.12.112 as shipped in OpenWrt 25.12.6. Another kernel version may need the patch refreshed.
 
 ## See also
