@@ -1,6 +1,6 @@
 # flow-cpusched-mi4ag
 
-**flow-cpusched-mi4ag** is an OpenWrt 25.12.6 firmware for one router, the Xiaomi Mi Router 4A Gigabit Edition v1. Its Linux 6.12.112 kernel has the *Earliest Eligible Virtual Deadline First* (EEVDF) scheduler patched to decide the way the default mode of [scx_flow](https://github.com/galpt/scx_flow_new/tree/archive/5.3.19) 5.3.19 does.
+**flow-cpusched-mi4ag** is an OpenWrt 25.12.6 firmware for one router, the Xiaomi Mi Router 4A Gigabit Edition v1. OpenWrt's default CPU scheduler is *Earliest Eligible Virtual Deadline First* (EEVDF), and the Linux 6.12.112 kernel of this firmware has it patched to decide the way the default mode of [scx_flow](https://github.com/galpt/scx_flow_new/tree/archive/5.3.19) 5.3.19 does.
 
 Tasks are scored by how latency-critical they are. A task that wakes up takes an idle CPU or that of a clearly less critical task, and otherwise waits by a virtual deadline derived from its score. This favours the short, interactive and wake-up-driven work that a router runs.
 
@@ -105,18 +105,18 @@ Flow needs no configuration. Its state can be read at any time:
 cat /proc/sys/kernel/sched_flow
 ```
 
-A value of 1 means that flow is deciding, and 0 means that stock EEVDF is.
+A value of 1 means that flow is deciding, and 0 means that the default scheduler is.
 
 ### Switching flow on and off
 
-The `kernel.sched_flow` sysctl takes effect immediately, without a reboot. Every task moves between the queues of flow and those of EEVDF, and neither side takes over any scheduling state of the other:
+The `kernel.sched_flow` sysctl takes effect immediately, without a reboot. Every task moves between the queues of flow and those of the default scheduler, and neither side takes over any scheduling state of the other:
 
 ```sh
-sysctl -w kernel.sched_flow=0   # stock EEVDF
-sysctl -w kernel.sched_flow=1   # flow, the default
+sysctl -w kernel.sched_flow=0   # the default scheduler
+sysctl -w kernel.sched_flow=1   # flow, on from boot
 ```
 
-A choice other than the default is kept across reboots by a line in `/etc/sysctl.conf` or in a file under `/etc/sysctl.d/`:
+To keep flow off across reboots, add a line to `/etc/sysctl.conf` or to a file under `/etc/sysctl.d/`:
 
 ```
 kernel.sched_flow=0
