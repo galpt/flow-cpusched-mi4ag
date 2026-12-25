@@ -11,6 +11,7 @@ The change is compiled into the kernel, so flow is active from the moment the ro
 
 ## Contents
 
+- [Comparison with OpenWrt's default CPU scheduler](#comparison-with-openwrts-default-cpu-scheduler)
 - [Hardware](#hardware)
   - [Verification](#verification)
 - [Installation](#installation)
@@ -32,6 +33,17 @@ The change is compiled into the kernel, so flow is active from the moment the ro
 - [Limitations](#limitations)
 - [See also](#see-also)
 - [License](#license)
+
+## Comparison with OpenWrt's default CPU scheduler
+
+OpenWrt's default CPU scheduler is EEVDF, the standard one of the Linux kernel. The two were compared on the router with `v25.12.6-r3` by measuring how long a short task waits for a CPU after it wakes up. The task woke up every millisecond while 8 threads kept the four CPUs busy.
+
+| Wakeup delay | Flow | Default scheduler |
+|---|---|---|
+| Median | 0.12 ms | 0.10 ms |
+| 99th percentile | 0.15–0.20 ms | 8.9–11.6 ms |
+
+The 99th percentile is the delay that only the slowest 1% of wakeups exceed. The gain appears only while tasks compete for the CPUs. On an idle router the two were about equally fast, and download throughput through CAKE did not differ measurably. The default scheduler gives tasks of a higher priority a larger share of the CPU, and it supports the cgroup settings `cpu.weight` and `cpu.max`, which flow ignores.
 
 ## Hardware
 
